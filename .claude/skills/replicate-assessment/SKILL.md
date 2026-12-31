@@ -1,24 +1,18 @@
 ---
 name: replicate-assessment
 description: >
-  Replicate forced-choice ("三选二") personality/behavioral assessments as single-page HTML applications.
-  Use when the user asks to "replicate an assessment", "copy a test", "clone a quiz format", "复刻测评",
-  "做测评题", "仿造测试", or describes an assessment with "most like / least like" (最符合/最不符合) picks.
-  Supports customizable question banks, scoring dimensions, company matching profiles, drag-and-drop UI,
-  countdown timers, speed detection, and GitHub Pages deployment. Always use this skill when the user
-  mentions forced-choice assessments, personality tests with drag interaction, or 北森/Beisen-style tests.
+  Build or maintain a forced-choice assessment with three statements per group
+  and distinct most-like and least-like selections (三选二、最符合与最不符合).
+  Use for this format's drag or click interaction, scoring, and reports.
+  A generic personality quiz or a Likert rating scale uses different rules.
 ---
 
-# Replicate Forced-Choice Assessment
+# Forced-choice assessment
 
-Build single-page HTML/CSS/JS applications that replicate forced-choice ("三选二") behavioral assessments — the kind used by Beisen (北森), SHL, and other enterprise assessment platforms.
-
-## When to Use
-
-- User describes an assessment format: "pick most like and least like from 3 options"
-- User wants to "copy/复刻" a test they took (campus recruitment, personality test, etc.)
-- User mentions: 迫选, 三选二, 最符合最不符合, 北森, 性格测评, 98题
-- User wants matching to company culture profiles (互联网大厂匹配)
+Check the requested selection rule before adopting this layout. If the user
+only mentions a brand or a question count, clarify the format when it affects
+the implementation. Preserve the existing question bank and scoring contract
+unless a change is requested.
 
 ## Architecture (5 files)
 
@@ -36,7 +30,7 @@ project/
 
 ### Step 1: Define the data layer (data.js)
 
-Three data structures drive everything:
+Four data structures drive everything:
 
 ```js
 // 1. DIMENSIONS: each dimension maps to an aspect (5 aspects × 6 dims = 30 total)
@@ -82,8 +76,9 @@ Core algorithm:
 
 ```js
 function calculateRawScores(mostLikeAnswers, leastLikeAnswers) {
-  // mostLike: +2 weight per associated dimension (split if multiple dims)
-  // leastLike: -1 weight per associated dimension
+  // Each most-like option contributes +2 total, split evenly across its dims.
+  // Each least-like option contributes -1 total, split evenly across its dims.
+  // Example: two least-like dims receive -0.5 each. Unselected options add 0.
   // Initial score: 0 (neutral)
 }
 
@@ -102,10 +97,14 @@ function determineType(percentiles) {
 }
 
 function calculateCompanyMatch(percentiles) {
-  // Weighted Euclidean distance to company ideal ranges
-  // dimension weight = 100 - range_width (tighter ranges = more important)
+  // Weighted mean distance outside ideal ranges, zero inside each range.
+  // Divide each gap by 100. Weight = Math.max(1, 100 - rangeWidth).
 }
 ```
+
+Use [the company profile notes](references/company-profiles.md) when configuring
+profiles. Treat normalized scores as practice feedback. Do not claim normative
+percentiles or employer approval without evidence.
 
 ### Step 3: Build the HTML with three pages
 
@@ -137,7 +136,8 @@ function calculateCompanyMatch(percentiles) {
 
 ### Step 4: Style with precision (style.css)
 
-Critical layout rules:
+See [layout notes](references/css-layout.md) for the reference layout.
+Check narrow screens and keep a click alternative to dragging.
 
 ```css
 /* Welcome: centered container with max-width */
@@ -196,7 +196,11 @@ let state = {
 
 **Timer:**
 - 60-minute countdown, last 5 min yellow pulse, last 1 min red pulse
-- Time-up → auto-submit with force-filled remaining answers
+- Check the requested timeout policy. The existing `forceSubmit()` fills
+  missing answers. Preserve that behavior when maintaining this application
+  unless explicitly asked to change it. For a new practice page, keep
+  unanswered items distinguishable from user choices. Report completion
+  and explain which items contribute to the score.
 
 **Toast:**
 - Fixed-position, slide-in/slide-out animation
@@ -206,19 +210,16 @@ let state = {
 - localStorage save after every answer change
 - Resume detection on welcome page
 
-### Step 6: Deploy to GitHub Pages
+### Step 6: Verify and hand off
 
-After project is built:
-1. `git init && git add -A && git commit -m "initial"`
-2. Create empty repo on GitHub (no README/gitignore)
-3. `git remote add origin <url> && git branch -M main && git push -u origin main`
-4. Enable Pages: Settings → Pages → Source: main, /(root) → Save
-5. URL: `https://<user>.github.io/<repo>/`
-
-If git can't reach GitHub (common in China), use PowerShell:
-```powershell
-powershell -Command "git -C '<project-path>' push -u origin main"
-```
+- Check click, drag, replacement, removal, resume and timeout. Moving one key
+  between slots must clear the old slot. Require two different keys to advance.
+- Test a group with two dimensions per selected option. Expect +1 and +1
+  for most-like, −0.5 and −0.5 for least-like. Re-answering replaces the
+  previous contribution. Check the last question against the bank length.
+- Deliver locally by default. Only deploy when requested. Confirm the target
+  repository, branch, visibility and Pages source before publishing. Review
+  the diff and stage only the intended files. Preserve existing Git history.
 
 ## Customization Guide
 
@@ -250,4 +251,3 @@ powershell -Command "git -C '<project-path>' push -u origin main"
 2. **Left/right height mismatch**: Both `.card-pool` and `.drop-zones` must have `height: 100%` inside the `.assess-main` grid.
 3. **Cards not aligned**: Use `grid-template-rows: 1fr 1fr` with `align-content: start`, NOT `align-content: center`.
 4. **Button placement**: Footer uses `justify-content: flex-end` for bottom-right button.
-5. **Console-only push**: If `git push` fails in bash but browser works, use PowerShell which inherits Windows system proxy.
